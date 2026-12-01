@@ -5,10 +5,10 @@
   "release_notes": "WebGL Fotogerçekçi Plazma Küre, Formant Ses Motoru, Kendi Kendini Geliştiren Hafıza ve Çoklu Kullanıcı Kurulum Sihirbazı.",
   "squashfs_size_bytes": 0,
   "sha256": "pending-ci-build",
-  "iso_size_bytes": 0,
-  "iso_sha256": "pending-ci-build",
+  "iso_size_bytes": 948627456,
+  "iso_sha256": "d3abd029afb72c7bfb43861243ec3f1c981d4b9c460926fdc5f2b90c5ccbc79c",
   "image_url": "https://github.com/emirhnnince/ai-os/releases/download/v2.1.0/filesystem.squashfs",
-  "iso_url": "https://github.com/emirhnnince/ai-os/releases/download/v2.1.0/ai-os-v2.1.0-amd64.iso",
+  "iso_url": "https://github.com/emirhnnince/ai-os/releases/download/v2.1.0/aios-live-v0.1-amd64.iso",
   "usb_windows_url": "https://ai-os-website-mu.vercel.app/downloads/AI-OS-USB-Installer.exe",
   "usb_linux_url": "https://ai-os-website-mu.vercel.app/downloads/create_live_usb.py",
   "minimum_compatible_version": "0.1.0"

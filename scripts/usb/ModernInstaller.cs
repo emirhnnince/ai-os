@@ -18,6 +18,7 @@ namespace AIOS.Installer
 {
     public class ModernInstaller : Form
     {
+        private TableLayoutPanel mainLayout;
         private Panel pnlHeader;
         private Label lblBrand;
         private Label lblHeaderSubtitle;
@@ -55,7 +56,7 @@ namespace AIOS.Installer
         private int currentStep = 1;
         private WebClient webClient;
         private string targetIsoPath = "";
-        private const string DEFAULT_ISO_URL = "https://github.com/emirhnnince/ai-os/releases/download/v2.1.0/ai-os-v2.1.0-amd64.iso";
+        private const string DEFAULT_ISO_URL = "https://github.com/emirhnnince/ai-os/releases/download/v2.1.0/aios-live-v0.1-amd64.iso";
 
         public ModernInstaller()
         {
@@ -67,42 +68,57 @@ namespace AIOS.Installer
         private void InitializeComponent()
         {
             this.Text = "AI OS — Canlı USB Kurulum Sihirbazı (v2.1.0)";
-            this.Size = new Size(820, 560);
+            this.ClientSize = new Size(840, 540);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.FormBorderStyle = FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             this.BackColor = Color.FromArgb(10, 14, 25);
             this.ForeColor = Color.FromArgb(240, 244, 255);
             this.Font = new Font("Segoe UI", 9.5f);
 
-            // Header
-            pnlHeader = new Panel { Dock = DockStyle.Top, Height = 74, BackColor = Color.FromArgb(16, 22, 38) };
+            // Root 3-row, 2-col TableLayoutPanel (prevents any overlap/clipping)
+            mainLayout = new TableLayoutPanel {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 3,
+                Margin = new Padding(0),
+                Padding = new Padding(0)
+            };
+            mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 200));
+            mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 80));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
+            this.Controls.Add(mainLayout);
+
+            // Header (spans 2 columns)
+            pnlHeader = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(16, 22, 38), Margin = new Padding(0) };
             pnlHeader.Paint += (s, e) => {
                 using (Pen p = new Pen(Color.FromArgb(35, 45, 75)))
-                    e.Graphics.DrawLine(p, 0, 73, pnlHeader.Width, 73);
+                    e.Graphics.DrawLine(p, 0, pnlHeader.Height - 1, pnlHeader.Width, pnlHeader.Height - 1);
             };
-
             lblBrand = new Label {
                 Text = "✦ AI OS Canlı USB Kurulum Sihirbazı",
-                Font = new Font("Segoe UI", 15f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 14.5f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(0, 212, 255),
-                Location = new Point(24, 12),
+                Location = new Point(24, 14),
                 AutoSize = true
             };
-            pnlHeader.Controls.Add(lblBrand);
-
             lblHeaderSubtitle = new Label {
                 Text = "Taşınabilir, Kendi Kendini Geliştiren Yapay Zeka İşletim Sistemi",
                 Font = new Font("Segoe UI", 9.5f),
                 ForeColor = Color.FromArgb(140, 155, 185),
-                Location = new Point(26, 42),
+                Location = new Point(26, 46),
                 AutoSize = true
             };
+            pnlHeader.Controls.Add(lblBrand);
             pnlHeader.Controls.Add(lblHeaderSubtitle);
-            this.Controls.Add(pnlHeader);
+            mainLayout.Controls.Add(pnlHeader, 0, 0);
+            mainLayout.SetColumnSpan(pnlHeader, 2);
 
-            // Sidebar
-            pnlSidebar = new Panel { Dock = DockStyle.Left, Width = 180, BackColor = Color.FromArgb(13, 18, 32) };
+            // Sidebar (row 1, col 0)
+            pnlSidebar = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(13, 18, 32), Margin = new Padding(0) };
             stepLabels = new Label[3];
             string[] stepTitles = { "1. ISO İmajı", "2. USB Bellek", "3. Kurulum" };
             for (int i = 0; i < 3; i++)
@@ -111,31 +127,45 @@ namespace AIOS.Installer
                     Text = stepTitles[i],
                     Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                     ForeColor = Color.FromArgb(100, 115, 145),
-                    Location = new Point(22, 35 + (i * 48)),
+                    Location = new Point(24, 32 + (i * 48)),
                     AutoSize = true
                 };
                 pnlSidebar.Controls.Add(stepLabels[i]);
             }
-            this.Controls.Add(pnlSidebar);
+            mainLayout.Controls.Add(pnlSidebar, 0, 1);
 
-            // Footer
-            pnlFooter = new Panel { Dock = DockStyle.Bottom, Height = 65, BackColor = Color.FromArgb(16, 22, 38) };
+            // Container (row 1, col 1)
+            pnlContainer = new Panel {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(28, 24, 28, 20),
+                BackColor = Color.FromArgb(10, 14, 25),
+                Margin = new Padding(0)
+            };
+            mainLayout.Controls.Add(pnlContainer, 1, 1);
+
+            // Footer (row 2, spans 2 columns)
+            pnlFooter = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(16, 22, 38), Margin = new Padding(0) };
+            pnlFooter.Paint += (s, e) => {
+                using (Pen p = new Pen(Color.FromArgb(35, 45, 75)))
+                    e.Graphics.DrawLine(p, 0, 0, pnlFooter.Width, 0);
+            };
             btnBack = new Button {
                 Text = "◀ Geri",
                 Size = new Size(110, 38),
-                Location = new Point(560, 14),
+                Location = new Point(575, 14),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(28, 36, 60),
                 ForeColor = Color.FromArgb(200, 210, 235)
             };
             btnBack.FlatAppearance.BorderColor = Color.FromArgb(50, 65, 100);
             btnBack.Click += (s, e) => { if (currentStep > 1) ShowStep(currentStep - 1); };
-            pnlFooter.Controls.Add(btnBack);
 
             btnNext = new Button {
                 Text = "İleri ▶",
-                Size = new Size(120, 38),
-                Location = new Point(680, 14),
+                Size = new Size(125, 38),
+                Location = new Point(695, 14),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(0, 180, 240),
                 ForeColor = Color.Black,
@@ -143,16 +173,10 @@ namespace AIOS.Installer
             };
             btnNext.FlatAppearance.BorderSize = 0;
             btnNext.Click += BtnNext_Click;
+            pnlFooter.Controls.Add(btnBack);
             pnlFooter.Controls.Add(btnNext);
-            this.Controls.Add(pnlFooter);
-
-            // Container Panel
-            pnlContainer = new Panel {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(35, 25, 35, 20),
-                BackColor = Color.FromArgb(10, 14, 25)
-            };
-            this.Controls.Add(pnlContainer);
+            mainLayout.Controls.Add(pnlFooter, 0, 2);
+            mainLayout.SetColumnSpan(pnlFooter, 2);
 
             BuildStep1();
             BuildStep2();
@@ -167,16 +191,15 @@ namespace AIOS.Installer
                 Text = "AI OS İşletim Sistemi İmajı Kaynağını Seçin",
                 Font = new Font("Segoe UI", 12f, FontStyle.Bold),
                 ForeColor = Color.White,
-                Location = new Point(10, 5),
+                Location = new Point(0, 0),
                 AutoSize = true
             };
             pnlStep1.Controls.Add(lbl);
 
-            // Option 1
             rbAutoDownload = new RadioButton {
                 Text = "Resmi En Güncel Sürümü Otomatik İndir (v2.1.0 Plasma Core)",
-                Location = new Point(15, 45),
-                Size = new Size(540, 28),
+                Location = new Point(4, 44),
+                Size = new Size(560, 28),
                 Checked = true,
                 Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(0, 212, 255)
@@ -185,17 +208,16 @@ namespace AIOS.Installer
 
             lblAutoInfo = new Label {
                 Text = "Resmi GitHub yayınından en güncel AI OS ISO dosyası arka planda otomatik indirilip doğrulanır. Harici dosya aramanıza gerek yoktur.",
-                Location = new Point(40, 75),
-                Size = new Size(500, 38),
+                Location = new Point(26, 76),
+                Size = new Size(540, 44),
                 ForeColor = Color.FromArgb(140, 155, 185)
             };
             pnlStep1.Controls.Add(lblAutoInfo);
 
-            // Option 2
             rbLocalIso = new RadioButton {
                 Text = "Bilgisayarımdaki Mevcut ISO Dosyasını Kullan",
-                Location = new Point(15, 130),
-                Size = new Size(540, 28),
+                Location = new Point(4, 136),
+                Size = new Size(560, 28),
                 Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                 ForeColor = Color.White
             };
@@ -206,8 +228,8 @@ namespace AIOS.Installer
             pnlStep1.Controls.Add(rbLocalIso);
 
             txtIsoPath = new TextBox {
-                Location = new Point(40, 165),
-                Size = new Size(390, 28),
+                Location = new Point(26, 174),
+                Size = new Size(420, 28),
                 BackColor = Color.FromArgb(22, 30, 50),
                 ForeColor = Color.White,
                 BorderStyle = BorderStyle.FixedSingle,
@@ -217,8 +239,8 @@ namespace AIOS.Installer
 
             btnBrowseIso = new Button {
                 Text = "Gözat...",
-                Location = new Point(440, 163),
-                Size = new Size(100, 30),
+                Location = new Point(458, 172),
+                Size = new Size(105, 30),
                 BackColor = Color.FromArgb(30, 42, 70),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -244,22 +266,22 @@ namespace AIOS.Installer
                 Text = "Kurulum Yapılacak USB Belleği Seçin",
                 Font = new Font("Segoe UI", 12f, FontStyle.Bold),
                 ForeColor = Color.White,
-                Location = new Point(10, 5),
+                Location = new Point(0, 0),
                 AutoSize = true
             };
             pnlStep2.Controls.Add(lbl);
 
             Label sub = new Label {
                 Text = "En az 8 GB kapasiteli bir USB bellek takılı olmalıdır. Seçilen sürücü biçimlendirilecektir.",
-                Location = new Point(12, 35),
-                Size = new Size(530, 25),
+                Location = new Point(0, 34),
+                Size = new Size(560, 26),
                 ForeColor = Color.FromArgb(140, 155, 185)
             };
             pnlStep2.Controls.Add(sub);
 
             cmbUsbDrives = new ComboBox {
-                Location = new Point(15, 75),
-                Size = new Size(415, 30),
+                Location = new Point(0, 74),
+                Size = new Size(445, 30),
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = Color.FromArgb(22, 30, 50),
                 ForeColor = Color.White
@@ -274,8 +296,8 @@ namespace AIOS.Installer
 
             btnRefreshUsb = new Button {
                 Text = "🔄 Yenile",
-                Location = new Point(440, 73),
-                Size = new Size(100, 32),
+                Location = new Point(458, 72),
+                Size = new Size(105, 32),
                 BackColor = Color.FromArgb(30, 42, 70),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
@@ -285,17 +307,17 @@ namespace AIOS.Installer
             pnlStep2.Controls.Add(btnRefreshUsb);
 
             lblUsbDetails = new Label {
-                Location = new Point(15, 125),
-                Size = new Size(525, 60),
+                Location = new Point(0, 122),
+                Size = new Size(560, 60),
                 ForeColor = Color.FromArgb(0, 212, 255),
                 Font = new Font("Segoe UI", 9.5f)
             };
             pnlStep2.Controls.Add(lblUsbDetails);
 
             chkPersistence = new CheckBox {
-                Text = "Kalıcılık (Persistence) Bölümü Oluştur (Tüm projeleriniz ve AI hafızası USB'de kalıcı saklanır)",
-                Location = new Point(15, 200),
-                Size = new Size(525, 35),
+                Text = "Kalıcılık (Persistence) Bölümü Oluştur (Projeleriniz ve AI hafızası USB'de saklanır)",
+                Location = new Point(0, 198),
+                Size = new Size(560, 35),
                 Checked = true,
                 ForeColor = Color.FromArgb(0, 255, 170),
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
@@ -313,29 +335,29 @@ namespace AIOS.Installer
                 Text = "Kuruluma Hazır...",
                 Font = new Font("Segoe UI", 12f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(0, 212, 255),
-                Location = new Point(10, 5),
+                Location = new Point(0, 0),
                 AutoSize = true
             };
             pnlStep3.Controls.Add(lblProgressStatus);
 
             prgMain = new ProgressBar {
-                Location = new Point(15, 40),
-                Size = new Size(525, 24),
+                Location = new Point(0, 40),
+                Size = new Size(560, 24),
                 Style = ProgressBarStyle.Continuous
             };
             pnlStep3.Controls.Add(prgMain);
 
             lblPercent = new Label {
                 Text = "%0 Tamamlandı",
-                Location = new Point(15, 70),
-                Size = new Size(525, 22),
+                Location = new Point(0, 72),
+                Size = new Size(560, 22),
                 ForeColor = Color.FromArgb(140, 155, 185)
             };
             pnlStep3.Controls.Add(lblPercent);
 
             txtLog = new TextBox {
-                Location = new Point(15, 100),
-                Size = new Size(525, 200),
+                Location = new Point(0, 102),
+                Size = new Size(560, 220),
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
