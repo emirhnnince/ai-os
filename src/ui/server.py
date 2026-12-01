@@ -92,6 +92,15 @@ async def download_portal():
             return HTMLResponse(content=f.read())
     return HTMLResponse("<h1>AI OS Download Portal Loading...</h1>")
 
+@app.get("/vm", response_class=HTMLResponse)
+async def virtual_machine_boot():
+    """Açılış ekranı (GRUB2 + Kernel + OOBE) dahil tam AI OS sanal test ortamı."""
+    vm_path = os.path.join(TEMPLATES_DIR, "vm_boot.html")
+    if os.path.exists(vm_path):
+        with open(vm_path, "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read())
+    return HTMLResponse("<h1>AI OS Virtual Test Environment Loading...</h1>")
+
 @app.get("/manifest.json")
 async def get_release_manifest():
     """OTA ve indirme sitesinin ortak sürüm manifesti."""

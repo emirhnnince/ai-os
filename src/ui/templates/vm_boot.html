@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI OS — Sanal Test Ortamı (Live Boot + OOBE + Masaüstü)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { width: 100%; height: 100%; background: #020409; color: #e8eefc; font-family: 'Inter', sans-serif; overflow: hidden; }
+
+        /* VM Top Control Bar */
+        .vm-bar {
+            height: 38px; background: #0b101d; border-bottom: 1px solid rgba(255,255,255,0.08);
+            display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+            font-size: 0.78rem; color: #8a9bb8; z-index: 1000; position: relative;
+        }
+        .vm-bar-left { display: flex; align-items: center; gap: 10px; }
+        .vm-led { width: 8px; height: 8px; border-radius: 50%; background: #00ffb3; box-shadow: 0 0 8px #00ffb3; }
+        .vm-actions { display: flex; gap: 8px; }
+        .vm-btn {
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+            color: #d7e2f8; padding: 4px 11px; border-radius: 6px; font-size: 0.74rem;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .vm-btn:hover { border-color: #00d4ff; color: #00d4ff; }
+
+        /* Screen Viewport */
+        .vm-screen {
+            width: 100%; height: calc(100% - 38px); position: relative;
+            background: #000; overflow: hidden;
+        }
+
+        /* 1. GRUB2 BOOTLOADER */
+        #stageGrub {
+            position: absolute; inset: 0; background: #050814;
+            font-family: 'JetBrains Mono', monospace;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 24px;
+        }
+        .grub-box {
+            width: 100%; max-width: 720px; border: 1px solid #2b3b5c;
+            background: #080d1d; padding: 24px; border-radius: 6px;
+            box-shadow: 0 0 40px rgba(0, 180, 255, 0.08);
+        }
+        .grub-title { text-align: center; color: #00d4ff; font-size: 1rem; margin-bottom: 18px; font-weight: 700; }
+        .grub-item {
+            padding: 10px 14px; margin: 6px 0; border-radius: 4px; cursor: pointer;
+            font-size: 0.88rem; color: #b8c6e0; display: flex; justify-content: space-between;
+        }
+        .grub-item.selected { background: #00aaff; color: #020409; font-weight: 700; }
+        .grub-help { margin-top: 20px; font-size: 0.76rem; color: #6c7c9c; line-height: 1.6; }
+
+        /* 2. KERNEL / SYSTEMD BOOT LOG */
+        #stageKernel {
+            position: absolute; inset: 0; background: #000; padding: 26px 32px;
+            font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; line-height: 1.55;
+            overflow-y: auto; display: none;
+        }
+        .ok { color: #00ffb3; font-weight: 700; }
+        .info { color: #00d4ff; }
+
+        /* 3. OOBE FIRST-BOOT WIZARD */
+        #stageOobe {
+            position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+            background: radial-gradient(circle at 50% 25%, rgba(0,212,255,0.12), #050811 70%);
+        }
+        .oobe-card {
+            width: 92%; max-width: 560px; background: rgba(14, 19, 34, 0.94);
+            border: 1px solid rgba(255,255,255,0.1); border-radius: 24px; padding: 34px;
+            backdrop-filter: blur(16px); box-shadow: 0 25px 70px rgba(0,0,0,0.65);
+        }
+        .oobe-orb-mini {
+            width: 44px; height: 44px; border-radius: 50%; margin-bottom: 14px;
+            background: radial-gradient(circle at 30% 30%, #fff, #00d4ff, #9b59f7);
+            box-shadow: 0 0 22px rgba(0,212,255,0.65);
+        }
+        .oobe-card h2 { font-size: 1.35rem; margin-bottom: 6px; }
+        .oobe-sub { font-size: 0.86rem; color: #8a9bb8; margin-bottom: 22px; }
+        .oobe-group { margin-bottom: 15px; }
+        .oobe-group label { display: block; font-size: 0.78rem; color: #9fb0cc; margin-bottom: 6px; font-weight: 600; }
+        .oobe-group select, .oobe-group input {
+            width: 100%; padding: 10px 14px; border-radius: 10px;
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+            color: #fff; font-family: 'Inter', sans-serif; font-size: 0.88rem; outline: none;
+        }
+        .oobe-group select option { background: #0c1222; }
+        .auth-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+        .auth-tab {
+            padding: 9px; border-radius: 10px; text-align: center; font-size: 0.8rem; font-weight: 600;
+            background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+            color: #9fb0cc; cursor: pointer;
+        }
+        .auth-tab.active { background: rgba(0,212,255,0.14); border-color: #00d4ff; color: #00d4ff; }
+        .oobe-btn {
+            width: 100%; padding: 13px; border-radius: 12px; border: none; cursor: pointer;
+            background: linear-gradient(135deg, #00aaff, #9b59f7); color: #fff;
+            font-weight: 700; font-size: 0.94rem; margin-top: 8px;
+        }
+        .oobe-btn:hover { opacity: 0.92; }
+
+        /* 4. LIVE AI OS DESKTOP */
+        #stageOs {
+            position: absolute; inset: 0; display: none; width: 100%; height: 100%; border: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="vm-bar">
+    <div class="vm-bar-left">
+        <div class="vm-led"></div>
+        <strong>AI OS Sanal Test Ortamı</strong>
+        <span id="vmStageText">· Önyükleme (GRUB2 UEFI)</span>
+    </div>
+    <div class="vm-actions">
+        <button class="vm-btn" onclick="rebootVM(true)">🔌 GRUB Menüsü</button>
+        <button class="vm-btn" onclick="skipToOobe()">⚡ Kuruluma Atla</button>
+        <button class="vm-btn" onclick="skipToDesktop()">🚀 Masaüstüne Geç</button>
+        <button class="vm-btn" onclick="toggleFullscreen()">⛶ Tam Ekran</button>
+    </div>
+</div>
+
+<div class="vm-screen">
+    <!-- STAGE 1: GRUB2 -->
+    <div id="stageGrub">
+        <div class="grub-box">
+            <div class="grub-title">GNU GRUB  version 2.12 — AI OS Live USB (v2.1.0 Plasma Core)</div>
+            <div class="grub-item selected" data-mode="persistence" onclick="selectGrub(0)">
+                <span>* AI OS Live (Persistence — Kalıcı USB Modu)</span>
+                <span>[Önerilen]</span>
+            </div>
+            <div class="grub-item" data-mode="toram" onclick="selectGrub(1)">
+                <span>  AI OS Live (RAM Modu — toram / Ultra Hızlı)</span>
+                <span></span>
+            </div>
+            <div class="grub-item" data-mode="failsafe" onclick="selectGrub(2)">
+                <span>  AI OS Kurtarma ve Tanılama Modu (Failsafe)</span>
+                <span></span>
+            </div>
+            <div class="grub-help">
+                Yukarı/Aşağı ok tuşları ile seçim yapın, başlatmak için <b>Enter</b> tuşuna basın veya bir seçeneğe tıklayın.<br>
+                <span id="grubTimer" style="color:#00d4ff;">Otomatik başlatma: 5 saniye...</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- STAGE 2: KERNEL BOOT -->
+    <div id="stageKernel"></div>
+
+    <!-- STAGE 3: OOBE WIZARD -->
+    <div id="stageOobe">
+        <div class="oobe-card">
+            <div class="oobe-orb-mini"></div>
+            <h2>AI OS İlk Kurulum Sihirbazı</h2>
+            <p class="oobe-sub">Sistemi ilk kez başlatıyorsunuz. Dil, bölge ve hesabınızı seçin.</p>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+                <div class="oobe-group">
+                    <label>Sistem Dili</label>
+                    <select id="oobeLang">
+                        <option value="tr">Türkçe (TR)</option>
+                        <option value="en">English (EN)</option>
+                        <option value="de">Deutsch (DE)</option>
+                    </select>
+                </div>
+                <div class="oobe-group">
+                    <label>Bölge</label>
+                    <select id="oobeRegion">
+                        <option value="TR">Türkiye</option>
+                        <option value="US">United States</option>
+                        <option value="DE">Deutschland</option>
+                    </select>
+                </div>
+                <div class="oobe-group">
+                    <label>Klavye</label>
+                    <select id="oobeKeyboard">
+                        <option value="tr-Q">Türkçe Q</option>
+                        <option value="tr-F">Türkçe F</option>
+                        <option value="en-US">US QWERTY</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="oobe-group">
+                <label>Oturum Türü</label>
+                <div class="auth-tabs">
+                    <div class="auth-tab active" onclick="setAuthMode('guest', this)">🌐 Misafir</div>
+                    <div class="auth-tab" onclick="setAuthMode('google', this)">G Google Hesabı</div>
+                    <div class="auth-tab" onclick="setAuthMode('local', this)">🔒 Yerel Hesap</div>
+                </div>
+            </div>
+
+            <div id="authGuestInfo" style="font-size:0.82rem; color:#8a9bb8; margin-bottom:14px;">
+                Hızlı deneme için Misafir oturumu ile doğrudan AI OS Plazma masaüstüne geçin.
+            </div>
+            <div id="authGoogleFields" style="display:none;">
+                <div class="oobe-group">
+                    <label>Google E-posta</label>
+                    <input type="email" id="oobeGoogleEmail" placeholder="adiniz@gmail.com">
+                </div>
+                <div class="oobe-group">
+                    <label>Adınız</label>
+                    <input type="text" id="oobeGoogleName" placeholder="Emirhan">
+                </div>
+            </div>
+            <div id="authLocalFields" style="display:none;">
+                <div class="oobe-group">
+                    <label>Kullanıcı Adı</label>
+                    <input type="text" id="oobeLocalUser" placeholder="emirhan">
+                </div>
+                <div class="oobe-group">
+                    <label>Şifre</label>
+                    <input type="password" id="oobeLocalPass" placeholder="••••••">
+                </div>
+            </div>
+
+            <button class="oobe-btn" onclick="finishOobe()">AI OS'u Başlat 🚀</button>
+        </div>
+    </div>
+
+    <!-- STAGE 4: LIVE AI OS DESKTOP -->
+    <iframe id="stageOs" src="about:blank"></iframe>
+</div>
+
+<script>
+let selectedGrub = 0;
+let grubCountdown = 5;
+let grubTimerId = null;
+let authMode = 'guest';
+
+const BOOT_LINES = [
+    ['INFO', 'Loading Linux 6.8.0-ai-os-amd64 ...'],
+    ['INFO', 'Loading initial ramdisk (initrd.img) ...'],
+    ['OK', 'Mounted SquashFS root filesystem (/live/filesystem.squashfs).'],
+    ['OK', 'Initialized Persistence overlay partition (/live/persistence).'],
+    ['OK', 'Started Hardware Detection (Wi-Fi Radar, Bluetooth, Audio DSP).'],
+    ['OK', 'Initialized Unified SQLite Core (data/db/ai_os_core.db).'],
+    ['OK', 'Loaded Smart Offline SLM v2.1-Core & Dual-Brain AI Gateway.'],
+    ['OK', 'Started AI OS Kiosk Server on http://0.0.0.0:8080.'],
+    ['OK', 'Launching WebGL Plasma Core & Voice Engine...']
+];
+
+function updateGrubUI() {
+    document.querySelectorAll('.grub-item').forEach((el, i) => {
+        el.classList.toggle('selected', i === selectedGrub);
+    });
+}
+
+function selectGrub(idx) {
+    selectedGrub = idx;
+    updateGrubUI();
+    clearInterval(grubTimerId);
+    startKernelBoot();
+}
+
+function startGrubTimer() {
+    clearInterval(grubTimerId);
+    grubCountdown = 5;
+    document.getElementById('grubTimer').textContent = `Otomatik başlatma: ${grubCountdown} saniye...`;
+    grubTimerId = setInterval(() => {
+        grubCountdown--;
+        if (grubCountdown <= 0) {
+            clearInterval(grubTimerId);
+            startKernelBoot();
+        } else {
+            document.getElementById('grubTimer').textContent = `Otomatik başlatma: ${grubCountdown} saniye...`;
+        }
+    }, 1000);
+}
+
+document.addEventListener('keydown', (e) => {
+    if (document.getElementById('stageGrub').style.display !== 'none') {
+        if (e.key === 'ArrowDown') { selectedGrub = (selectedGrub + 1) % 3; updateGrubUI(); }
+        if (e.key === 'ArrowUp') { selectedGrub = (selectedGrub + 2) % 3; updateGrubUI(); }
+        if (e.key === 'Enter') { selectGrub(selectedGrub); }
+    }
+});
+
+function startKernelBoot() {
+    document.getElementById('stageGrub').style.display = 'none';
+    const k = document.getElementById('stageKernel');
+    k.style.display = 'block';
+    k.innerHTML = '';
+    document.getElementById('vmStageText').textContent = '· Çekirdek Başlatılıyor (systemd)';
+
+    let i = 0;
+    const iv = setInterval(() => {
+        if (i >= BOOT_LINES.length) {
+            clearInterval(iv);
+            setTimeout(() => {
+                k.style.display = 'none';
+                document.getElementById('stageOobe').style.display = 'flex';
+                document.getElementById('vmStageText').textContent = '· İlk Kurulum Sihirbazı (OOBE)';
+            }, 450);
+            return;
+        }
+        const [type, msg] = BOOT_LINES[i];
+        const line = document.createElement('div');
+        line.innerHTML = type === 'OK'
+            ? `[ <span class="ok"> OK </span> ] ${msg}`
+            : `<span class="info">${msg}</span>`;
+        k.appendChild(line);
+        k.scrollTop = k.scrollHeight;
+        i++;
+    }, 240);
+}
+
+function setAuthMode(mode, el) {
+    authMode = mode;
+    document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('authGuestInfo').style.display = mode === 'guest' ? 'block' : 'none';
+    document.getElementById('authGoogleFields').style.display = mode === 'google' ? 'block' : 'none';
+    document.getElementById('authLocalFields').style.display = mode === 'local' ? 'block' : 'none';
+}
+
+async function finishOobe() {
+    const lang = document.getElementById('oobeLang').value;
+    const region = document.getElementById('oobeRegion').value;
+    const keyboard = document.getElementById('oobeKeyboard').value;
+
+    try {
+        await fetch('/api/oobe/save', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({language: lang, region, keyboard})
+        });
+        if (authMode === 'google') {
+            const email = document.getElementById('oobeGoogleEmail').value.trim();
+            const name = document.getElementById('oobeGoogleName').value.trim() || 'Google User';
+            if (email) {
+                await fetch('/api/auth/google', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({email, name})
+                });
+            }
+        } else if (authMode === 'local') {
+            const username = document.getElementById('oobeLocalUser').value.trim();
+            const password = document.getElementById('oobeLocalPass').value;
+            if (username && password) {
+                await fetch('/api/onboarding/complete', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({account_type: 'local', username, password})
+                });
+            }
+        }
+    } catch (e) {}
+
+    skipToDesktop();
+}
+
+function skipToOobe() {
+    clearInterval(grubTimerId);
+    document.getElementById('stageGrub').style.display = 'none';
+    document.getElementById('stageKernel').style.display = 'none';
+    document.getElementById('stageOs').style.display = 'none';
+    document.getElementById('stageOobe').style.display = 'flex';
+    document.getElementById('vmStageText').textContent = '· İlk Kurulum Sihirbazı (OOBE)';
+}
+
+function skipToDesktop() {
+    clearInterval(grubTimerId);
+    document.getElementById('stageGrub').style.display = 'none';
+    document.getElementById('stageKernel').style.display = 'none';
+    document.getElementById('stageOobe').style.display = 'none';
+    const osFrame = document.getElementById('stageOs');
+    osFrame.src = '/';
+    osFrame.style.display = 'block';
+    document.getElementById('vmStageText').textContent = '· Çalışıyor (AI OS Canlı Masaüstü)';
+}
+
+function rebootVM(showGrub) {
+    document.getElementById('stageKernel').style.display = 'none';
+    document.getElementById('stageOobe').style.display = 'none';
+    const osFrame = document.getElementById('stageOs');
+    osFrame.style.display = 'none';
+    osFrame.src = 'about:blank';
+    document.getElementById('stageGrub').style.display = 'flex';
+    document.getElementById('vmStageText').textContent = '· Önyükleme (GRUB2 UEFI)';
+    if (showGrub) startGrubTimer();
+}
+
+function toggleFullscreen() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen().catch(() => {});
+}
+
+startGrubTimer();
+</script>
+</body>
+</html>
