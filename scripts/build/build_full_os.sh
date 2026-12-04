@@ -94,6 +94,8 @@ echo "[4/7] AI-OS Ajanik Motoru ve Web Kiosk Arayüzü sisteme yerleştiriliyor.
 mkdir -p "$CHROOT_DIR/opt/ai-os"
 cp -r "$PROJECT_ROOT/src" "$CHROOT_DIR/opt/ai-os/"
 cp -r "$PROJECT_ROOT/config" "$CHROOT_DIR/opt/ai-os/"
+[ -d "$PROJECT_ROOT/data" ] && cp -r "$PROJECT_ROOT/data" "$CHROOT_DIR/opt/ai-os/"
+[ -d "$PROJECT_ROOT/docs" ] && cp -r "$PROJECT_ROOT/docs" "$CHROOT_DIR/opt/ai-os/"
 cp "$PROJECT_ROOT/main.py" "$CHROOT_DIR/opt/ai-os/"
 cp "$PROJECT_ROOT/requirements.txt" "$CHROOT_DIR/opt/ai-os/"
 
@@ -132,8 +134,8 @@ Type=simple
 User=live
 Environment=XDG_RUNTIME_DIR=/run/user/1000
 Environment=WAYLAND_DISPLAY=wayland-0
-ExecStartPre=/bin/sleep 2
-ExecStart=/usr/bin/cage -- /usr/bin/chromium --no-sandbox --kiosk --noerrdialogs --disable-infobars http://localhost:8080
+ExecStartPre=+/bin/sh -c 'mkdir -p /run/user/1000 && chown live:live /run/user/1000 && chmod 700 /run/user/1000'
+ExecStart=/usr/bin/cage -- /usr/bin/chromium --no-sandbox --kiosk --noerrdialogs --disable-infobars http://localhost:8080/vm
 Restart=always
 
 [Install]
