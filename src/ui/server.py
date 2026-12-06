@@ -27,6 +27,7 @@ from src.core.bluetooth_manager import BluetoothManager
 from src.core.wifi_manager import WiFiRadarManager
 from src.core.ai_os_agent import AIOSAgent
 from src.core.onboarding_manager import OnboardingManager
+from src.core.ai_os_features import AIOSFeatureSuite
 from src.updater.ota_client import OTAUpdater
 
 app = FastAPI(title="AI OS Live Server", version="0.1.0")
@@ -45,6 +46,7 @@ learning_eng = LearningEngine()
 ota_updater = OTAUpdater()
 ai_os_agent = AIOSAgent(ai_gw, sys_ctrl, bt_mgr, wifi_radar, intent_eng)
 onboarding_mgr = OnboardingManager(user_mgr)
+feature_suite = AIOSFeatureSuite(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")), db_mgr, sys_ctrl)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
@@ -385,6 +387,91 @@ async def get_ota_status():
     except Exception:
         info = {"current_version": "2.1.0", "update_available": False}
     return JSONResponse({"status": "ok", "ota": info})
+
+# ─── 20 EK ÖNEMLİ ÖZELLİK UÇ NOKTALARI ───
+@app.post("/api/features/cache/clean")
+async def feat_clean_cache():
+    return JSONResponse(feature_suite.clear_temp_cache())
+
+@app.get("/api/features/notes")
+async def feat_list_notes():
+    return JSONResponse({"status": "ok", "notes": feature_suite.list_notes()})
+
+@app.post("/api/features/notes")
+async def feat_add_note(payload: Dict[str, str]):
+    return JSONResponse(feature_suite.add_note(payload.get("title", "Not"), payload.get("content", "")))
+
+@app.post("/api/features/pomodoro")
+async def feat_pomodoro(payload: Dict[str, Any]):
+    return JSONResponse(feature_suite.set_pomodoro(payload.get("action", "start"), int(payload.get("minutes", 25)), payload.get("mode", "focus")))
+
+@app.get("/api/features/password")
+async def feat_password(length: int = 16, symbols: bool = True):
+    return JSONResponse(feature_suite.generate_password(length, symbols))
+
+@app.post("/api/features/qr")
+async def feat_qr(payload: Dict[str, str]):
+    return JSONResponse(feature_suite.build_qr_payload(payload.get("text", "")))
+
+@app.post("/api/features/json-format")
+async def feat_json_format(payload: Dict[str, str]):
+    return JSONResponse(feature_suite.format_json(payload.get("text", "")))
+
+@app.post("/api/features/crypto")
+async def feat_crypto(payload: Dict[str, str]):
+    return JSONResponse(feature_suite.crypto_transform(payload.get("text", ""), payload.get("mode", "sha256")))
+
+@app.post("/api/features/regex")
+async def feat_regex(payload: Dict[str, str]):
+    return JSONResponse(feature_suite.test_regex(payload.get("pattern", ""), payload.get("text", "")))
+
+@app.get("/api/features/convert")
+async def feat_convert(value: float = 1, from_u: str = "GB", to_u: str = "MB"):
+    return JSONResponse(feature_suite.convert_units(value, from_u, to_u))
+
+@app.get("/api/features/net-check")
+async def feat_net_check(host: str = "8.8.8.8", port: int = 53):
+    return JSONResponse(feature_suite.network_ping(host, port))
+
+@app.get("/api/features/ports")
+async def feat_ports():
+    return JSONResponse(feature_suite.scan_local_ports())
+
+@app.get("/api/features/processes")
+async def feat_processes():
+    return JSONResponse(feature_suite.list_processes())
+
+@app.get("/api/features/disk-map")
+async def feat_disk_map():
+    return JSONResponse(feature_suite.analyze_workspace())
+
+@app.post("/api/features/tasks")
+async def feat_add_task(payload: Dict[str, str]):
+    return JSONResponse(feature_suite.add_scheduled_task(payload.get("name", "Görev"), payload.get("cron", "0 * * * *")))
+
+@app.post("/api/features/backup")
+async def feat_backup():
+    return JSONResponse(feature_suite.create_backup_snapshot())
+
+@app.get("/api/features/export-memory")
+async def feat_export_memory():
+    return JSONResponse(feature_suite.export_memory(ai_os_agent.learning.knowledge))
+
+@app.get("/api/features/prompts")
+async def feat_prompts():
+    return JSONResponse({"status": "ok", "prompts": feature_suite.get_prompt_templates()})
+
+@app.post("/api/features/theme")
+async def feat_theme(payload: Dict[str, str]):
+    return JSONResponse(feature_suite.set_theme(payload.get("theme", "cyber-cyan")))
+
+@app.get("/api/features/shortcuts")
+async def feat_shortcuts():
+    return JSONResponse({"status": "ok", "shortcuts": feature_suite.get_shortcuts()})
+
+@app.get("/api/features/diagnostics")
+async def feat_diagnostics():
+    return JSONResponse(feature_suite.full_diagnostic_report())
 
 @app.get("/api/wifi/list")
 async def list_wifi():

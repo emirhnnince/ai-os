@@ -403,6 +403,7 @@
         <div class="nav-pill" onclick="openModal('learnModal')">🎓 Öğren</div>
         <div class="nav-pill" onclick="openModal('wifiModal')">📶 Ağ</div>
         <div class="nav-pill" onclick="openModal('sandboxModal')">💻 Kod</div>
+        <div class="nav-pill" onclick="openModal('toolsModal')">🧰 Araçlar</div>
         <div class="nav-pill" onclick="toggleZen()">◎ Zen</div>
     </div>
     <div class="status-indicator">
@@ -586,6 +587,54 @@
         <div class="modal-title">📶 Ağ Yönetimi <span class="modal-close" onclick="closeModal('wifiModal')">×</span></div>
         <button class="btn-secondary" onclick="scanWifi()" style="margin-bottom:12px;">🔄 Ağları Tara</button>
         <div class="wifi-list" id="wifiList"><p style="color:var(--muted);font-size:0.85rem;">Tarama başlatılmadı.</p></div>
+    </div>
+</div>
+
+<!-- TOOLS SUITE (20+ ÖZELLİK) -->
+<div class="modal-overlay" id="toolsModal">
+    <div class="modal" style="max-width:660px;">
+        <div class="modal-title">🧰 AI OS Akıllı Araç Kutusu <span class="modal-close" onclick="closeModal('toolsModal')">×</span></div>
+
+        <div class="settings-section">
+            <h3>Güvenlik & Kripto</h3>
+            <div style="display:flex;gap:8px;margin-bottom:10px;">
+                <button class="btn-primary" style="flex:1;" onclick="genPwd()">🔑 Güçlü Şifre Üret</button>
+                <button class="btn-secondary" style="flex:1;margin-top:0;" onclick="runDiagnostics()">🩺 Tam Teşhis</button>
+                <button class="btn-secondary" style="flex:1;margin-top:0;" onclick="createBackup()">💾 ZIP Yedek Al</button>
+            </div>
+            <div id="toolResultBox" class="sandbox-output" style="min-height:42px;">// Sonuç burada görünecek</div>
+        </div>
+
+        <div class="settings-section">
+            <h3>SHA-256 / Base64 & JSON</h3>
+            <div class="form-group">
+                <input type="text" id="cryptoInput" placeholder="Metin veya JSON girin...">
+            </div>
+            <div style="display:flex;gap:8px;">
+                <button class="btn-secondary" style="margin-top:0;" onclick="runCrypto('sha256')">SHA-256</button>
+                <button class="btn-secondary" style="margin-top:0;" onclick="runCrypto('b64encode')">Base64 Kodla</button>
+                <button class="btn-secondary" style="margin-top:0;" onclick="runJsonFmt()">JSON Doğrula</button>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h3>Hızlı Not Kasası</h3>
+            <div style="display:flex;gap:8px;">
+                <input type="text" id="noteInput" placeholder="Hızlı not ekle...">
+                <button class="btn-primary" style="width:auto;padding:0 18px;" onclick="saveQuickNote()">Kaydet</button>
+            </div>
+            <div id="notesList" style="margin-top:8px;font-size:0.8rem;color:var(--muted);"></div>
+        </div>
+
+        <div class="settings-section" style="margin-bottom:0;">
+            <h3>Tema Profili</h3>
+            <div style="display:flex;gap:8px;">
+                <button class="btn-secondary" style="margin-top:0;" onclick="applyTheme('cyber-cyan')">Siber Mavi</button>
+                <button class="btn-secondary" style="margin-top:0;" onclick="applyTheme('emerald-core')">Zümrüt</button>
+                <button class="btn-secondary" style="margin-top:0;" onclick="applyTheme('violet-nebula')">Mor Nebula</button>
+                <button class="btn-secondary" style="margin-top:0;" onclick="applyTheme('solar-gold')">Altın</button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -1467,6 +1516,44 @@ async function runSandbox() {
             data.output || data.error || '// (çıktı yok)';
     } catch(e) {
         document.getElementById('sandboxOutput').textContent = '⚠ Sandbox hatası: ' + e.message;
+    }
+}
+
+async function genPwd() {
+    const d = await (await fetch('/api/features/password?length=18')).json();
+    document.getElementById('toolResultBox').textContent = `🔑 ${d.password} (${d.entropy_bits} bit entropi)`;
+}
+async function runDiagnostics() {
+    const d = await (await fetch('/api/features/diagnostics')).json();
+    document.getElementById('toolResultBox').textContent = `🩺 Sağlık Skoru: ${d.health_score}/100 | Ağ: ${d.network.reachable ? d.network.latency_ms+' ms' : 'Çevrimdışı'} | Notlar: ${d.notes_count}`;
+}
+async function createBackup() {
+    const d = await (await fetch('/api/features/backup', {method:'POST'})).json();
+    document.getElementById('toolResultBox').textContent = `💾 Yedeklendi: ${d.backup_file} (${d.files_archived} dosya)`;
+}
+async function runCrypto(mode) {
+    const text = document.getElementById('cryptoInput').value;
+    const d = await (await fetch('/api/features/crypto', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text, mode})})).json();
+    document.getElementById('toolResultBox').textContent = d.result || d.error;
+}
+async function runJsonFmt() {
+    const text = document.getElementById('cryptoInput').value;
+    const d = await (await fetch('/api/features/json-format', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text})})).json();
+    document.getElementById('toolResultBox').textContent = d.valid ? d.formatted : ('⚠ ' + d.error);
+}
+async function saveQuickNote() {
+    const content = document.getElementById('noteInput').value.trim();
+    if (!content) return;
+    await fetch('/api/features/notes', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({title:'Not', content})});
+    document.getElementById('noteInput').value = '';
+    const d = await (await fetch('/api/features/notes')).json();
+    document.getElementById('notesList').innerHTML = (d.notes || []).slice(0,5).map(n => `• ${n.content}`).join('<br>');
+}
+async function applyTheme(theme) {
+    const d = await (await fetch('/api/features/theme', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({theme})})).json();
+    if (d.accent) {
+        document.documentElement.style.setProperty('--accent', d.accent);
+        notify('🎨 Tema güncellendi: ' + theme);
     }
 }
 
